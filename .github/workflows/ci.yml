@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Cache NuGet
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props') }}
+          restore-keys: nuget-
+
+      - run: dotnet restore
+
+      # Warnings are errors, so this step is the style and analyser gate too.
+      - run: dotnet build --no-restore -c Release
+
+      - name: Verify formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      # The runner ships with Docker, so the Testcontainers concurrency suite runs
+      # against a real PostgreSQL server rather than skipping.
+      - name: Test
+        run: >
+          dotnet test --no-build -c Release
+          --logger "trx;LogFileName=results.trx"
+          --results-directory TestResults
+
+      - name: Check migrations match the model
+        run: |
+          dotnet tool restore
+          dotnet dotnet-ef migrations has-pending-model-changes \
+            --project src/BidPit.Infrastructure \
+            --startup-project src/BidPit.Infrastructure
+
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/
+
+  container:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Proves the image builds and actually serves traffic before anything is deployed.
+      - name: Build image
+        run: docker build -t bidpit:ci .
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name bidpit -p 8080:8080 \
+            -e Database__Provider=Sqlite \
+            -e ConnectionStrings__BidPit="Data Source=/tmp/bidpit.db" \
+            bidpit:ci
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then
+              echo "healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Container never became healthy"
+          docker logs bidpit
+          exit 1

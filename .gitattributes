@@ -1,0 +1,7 @@
+# The editorconfig requires LF, and CI enforces it with "dotnet format".
+# Without this, checkouts on Windows would fail that check on every file.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary

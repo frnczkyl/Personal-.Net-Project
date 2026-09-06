@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] &middot; BidPit</title>
+    <meta name="description" content="A live auction house: proxy bidding, anti-snipe extensions, and real-time price updates." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/bidpit.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="masthead">
+        <a class="brand" asp-controller="Auctions" asp-action="Index">
+            <span class="brand-mark">BidPit</span>
+            <span class="brand-sub">Saleroom</span>
+        </a>
+
+        <div class="masthead-status">
+            <span class="pulse" aria-hidden="true"></span>
+            <span>Bidding is live</span>
+        </div>
+    </header>
+
+    <main>
+        @RenderBody()
+    </main>
+
+    <footer class="colophon">
+        <p>
+            BidPit is a portfolio project. Lots are fictional, and bids from handles
+            beginning <code>auto_</code> are placed by the site&rsquo;s own market-maker
+            so the saleroom is never empty.
+        </p>
+    </footer>
+
+    <div id="toast-stack" aria-live="polite"></div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/js/bidpit.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

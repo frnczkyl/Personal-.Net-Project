@@ -1,0 +1,85 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-image:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=sha,format=long
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    runs-on: ubuntu-latest
+    needs: publish-image
+
+    steps:
+      # Most container hosts (Fly, Render, Railway, Azure Container Apps) expose a
+      # deploy hook. Set DEPLOY_HOOK_URL as a repository secret and the push above
+      # rolls out on its own; without it this step is a no-op rather than a failure.
+      - name: Trigger host rollout
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "No DEPLOY_HOOK_URL secret set; image published, rollout skipped."
+            exit 0
+          fi
+
+          curl -fsS -X POST "$DEPLOY_HOOK_URL"
+
+      - name: Wait for the new version to report healthy
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "No APP_URL variable set; skipping post-deploy verification."
+            exit 0
+          fi
+
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 20 "$APP_URL/health" | grep -q Healthy; then
+              echo "Deploy verified healthy."
+              exit 0
+            fi
+            sleep 15
+          done
+
+          echo "New version never reported healthy."
+          exit 1

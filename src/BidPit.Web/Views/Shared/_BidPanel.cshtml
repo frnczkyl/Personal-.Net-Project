@@ -1,0 +1,119 @@
+@model LotDetailViewModel
+@{
+    var a = Model.Auction;
+    var result = ViewBag.BidResult as BidResult;
+    var closed = a.Status != AuctionStatus.Live;
+}
+
+<div class="bid-panel">
+    <div class="bid-state">
+        <div>
+            <span class="label">Current bid</span>
+            <span class="price price-lg" data-price>@a.CurrentPrice.ToString("C0")</span>
+            <span class="bid-count"><span data-bidcount>@a.BidCount</span> bids</span>
+        </div>
+
+        <div class="bid-clock">
+            <span class="label">@(closed ? "Closed" : "Time remaining")</span>
+            <span class="clock-lg" data-countdown="@a.EndsAt.ToUnixTimeMilliseconds()">&mdash;</span>
+        </div>
+    </div>
+
+    @if (a.ReservePrice is not null)
+    {
+        <p class="reserve @(a.HasMetReserve ? "reserve-met" : "")" data-reserve>
+            @(a.HasMetReserve ? "Reserve met — this lot will sell" : "Reserve not met")
+        </p>
+    }
+
+    @if (result is not null)
+    {
+        <p class="bid-message bid-@result.Outcome.ToString().ToLowerInvariant()">
+            @result.Message
+            @if (result.WasExtended)
+            {
+                <span class="extended">Anti-snipe: the close was pushed out two minutes.</span>
+            }
+            @if (result.Attempts > 1)
+            {
+                <span class="extended">Settled after @result.Attempts attempts under contention.</span>
+            }
+        </p>
+    }
+    else if (Model.ViewerIsLeading)
+    {
+        <p class="bid-message bid-leading">You are the highest bidder.</p>
+    }
+
+    @if (closed)
+    {
+        <p class="bid-closed">
+            @(a.WinningBidderName is null
+                ? "This lot closed without meeting its reserve."
+                : $"Sold to {a.WinningBidderName} at {a.CurrentPrice:C0}.")
+        </p>
+    }
+    else
+    {
+        <form id="bid-form" method="post" asp-action="PlaceBid" data-lot="@a.Id">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@a.Id" />
+
+            <label for="maxAmount">
+                Your maximum
+                <span class="hint">
+                    We bid only as much as needed to keep you ahead, up to this amount.
+                </span>
+            </label>
+
+            <div class="bid-input-row">
+                <span class="currency">$</span>
+                <input type="number"
+                       id="maxAmount"
+                       name="maxAmount"
+                       step="1"
+                       min="@Model.NextValidBid"
+                       value="@Math.Ceiling(Model.NextValidBid)"
+                       data-min-bid="@Model.NextValidBid"
+                       required />
+                <button type="submit" class="btn btn-bid">Place bid</button>
+            </div>
+
+            <p class="min-note">
+                Minimum bid <strong data-nextbid>@Model.NextValidBid.ToString("C0")</strong>
+                &middot; bidding as <strong>@Model.BidderName</strong>
+            </p>
+        </form>
+    }
+
+    <section class="bid-history">
+        <h2>Bid history</h2>
+        @if (Model.RecentBids.Count == 0)
+        {
+            <p class="muted">No bids yet. Open the first one.</p>
+        }
+        else
+        {
+            <ol>
+                @foreach (var bid in Model.RecentBids)
+                {
+                    <li class="@(bid.BidderName == Model.BidderName ? "mine" : "")">
+                        <span class="bidder">
+                            @bid.BidderName
+                            @if (bid.IsBot)
+                            {
+                                <span class="tag" title="Placed by the site's market-maker">auto</span>
+                            }
+                            @if (bid.IsProxyBid)
+                            {
+                                <span class="tag tag-proxy" title="Raised automatically by a standing maximum">proxy</span>
+                            }
+                        </span>
+                        <span class="amount">@bid.Amount.ToString("C0")</span>
+                        <span class="when">@bid.PlacedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+</div>

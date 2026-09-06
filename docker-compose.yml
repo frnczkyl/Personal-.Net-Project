@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bidpit
+      POSTGRES_USER: bidpit
+      POSTGRES_PASSWORD: bidpit
+    ports:
+      # 5433 on the host for the same reason as the web port: a local Postgres or
+      # EnterpriseDB install already owns 5432. The web container talks to "db:5432"
+      # over the compose network and is unaffected.
+      - "5433:5432"
+    volumes:
+      - bidpit-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bidpit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: .
+    ports:
+      # Host port 8088, not 8080: an EnterpriseDB Postgres install commonly claims
+      # 8080 on Windows, and the clash shows up as someone else's page rather than
+      # as an error. The container still listens on 8080 internally.
+      - "8088:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      Database__Provider: Postgres
+      ConnectionStrings__BidPit: "Host=db;Database=bidpit;Username=bidpit;Password=bidpit"
+      # Migrations and seeding run themselves at startup, so "compose up" on a clean
+      # volume produces a fully populated, actively bidding site with no further steps.
+      Automation__MigrateOnStartup: "true"
+      Automation__SeedDemoData: "true"
+
+volumes:
+  bidpit-data:

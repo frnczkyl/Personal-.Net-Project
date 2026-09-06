@@ -1,0 +1,69 @@
+@model BrowseViewModel
+@{
+    ViewData["Title"] = "Live lots";
+}
+
+<section class="saleroom-head">
+    <div>
+        <h1>The saleroom</h1>
+        <p class="lede">
+            @Model.TotalLive lots open for bidding. Prices, bid counts and countdowns
+            update themselves &mdash; leave this page open and watch it move.
+        </p>
+    </div>
+</section>
+
+<nav class="filters" aria-label="Categories">
+    <a class="chip @(Model.ActiveCategory is null ? "chip-on" : "")"
+       asp-action="Index">All lots</a>
+    @foreach (var category in Model.Categories)
+    {
+        <a class="chip @(Model.ActiveCategory == category.Slug ? "chip-on" : "")"
+           asp-action="Index" asp-route-category="@category.Slug">@category.Name</a>
+    }
+</nav>
+
+@if (Model.Lots.Count == 0)
+{
+    <section class="empty">
+        <h2>Nothing open in this category</h2>
+        <p>The recycler relists lots every half minute, so check back shortly.</p>
+    </section>
+}
+else
+{
+    <ul class="lot-grid" data-live-grid>
+        @foreach (var lot in Model.Lots)
+        {
+            <li class="lot-card" data-lot="@lot.Id">
+                <a asp-action="Details" asp-route-slug="@lot.Slug" class="lot-link">
+                    <div class="lot-image">
+                        <img src="@lot.ImageUrl" alt="@lot.Title" loading="lazy" width="800" height="600" />
+                        <span class="lot-clock" data-countdown="@lot.EndsAt.ToUnixTimeMilliseconds()">&mdash;</span>
+                    </div>
+
+                    <div class="lot-body">
+                        <span class="lot-category">@lot.CategoryName</span>
+                        <h2 class="lot-title">@lot.Title</h2>
+
+                        <div class="lot-price-row">
+                            <div>
+                                <span class="label">Current bid</span>
+                                <span class="price" data-price>@lot.CurrentPrice.ToString("C0")</span>
+                            </div>
+                            <div class="lot-meta">
+                                <span data-bidcount>@lot.BidCount</span> bids
+                                @if (lot.HasReserve)
+                                {
+                                    <span class="reserve @(lot.ReserveMet ? "reserve-met" : "")" data-reserve>
+                                        @(lot.ReserveMet ? "Reserve met" : "Reserve not met")
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </li>
+        }
+    </ul>
+}

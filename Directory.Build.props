@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+
+    <!-- The build is the first reviewer. A warning worth fixing later is worth fixing
+         now, so CI treats them as errors. Analysis stays on the default rule set:
+         "latest-recommended" turns on performance rules such as CA1848 that are noise
+         at this size and would train us to ignore the build output. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+  <!-- EF generates these; they are not ours to style. -->
+  <ItemGroup>
+    <Compile Update="**/Migrations/*.cs">
+      <ExcludeFromCodeCoverage>true</ExcludeFromCodeCoverage>
+    </Compile>
+  </ItemGroup>
+</Project>

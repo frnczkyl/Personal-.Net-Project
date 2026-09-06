@@ -1,0 +1,30 @@
+@model LotDetailViewModel
+@{
+    ViewData["Title"] = Model.Auction.Title;
+    var a = Model.Auction;
+}
+
+<a class="back" asp-action="Index">&larr; All lots</a>
+
+<article class="lot-detail" data-lot="@a.Id">
+    <div class="lot-detail-image">
+        <img src="@a.ImageUrl" alt="@a.Title" width="800" height="600" />
+    </div>
+
+    <div class="lot-detail-body">
+        <span class="lot-category">@a.Category?.Name</span>
+        <h1>@a.Title</h1>
+        <p class="seller">Consigned by @a.SellerName</p>
+        <p class="description">@a.Description</p>
+
+        <div id="bid-panel">
+            @await Html.PartialAsync("_BidPanel", Model)
+        </div>
+    </div>
+</article>
+
+@section Scripts {
+    <script>
+        BidPit.watchLot(@a.Id);
+    </script>
+}

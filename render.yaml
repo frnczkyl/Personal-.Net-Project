@@ -1,0 +1,34 @@
+# Render Blueprint. Point Render at this repo and it provisions everything below in one
+# step, rather than clicking through service creation and wiring variables by hand.
+#
+# Render reads this file automatically: New > Blueprint > pick the repo.
+
+services:
+  - type: web
+    name: bidpit
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+
+    # Render probes this path and will not route traffic to an instance that fails it.
+    # It is the same endpoint the deploy workflow and the keep-alive schedule use.
+    healthCheckPath: /health
+
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+
+      # Supplied as a postgres:// URI, which Npgsql cannot read directly. The app
+      # converts it on startup - see ConnectionStrings.Normalize - and switches itself
+      # to the Postgres provider because this variable is present.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bidpit-db
+          property: connectionString
+
+databases:
+  - name: bidpit-db
+    plan: free
+    databaseName: bidpit
+    user: bidpit
