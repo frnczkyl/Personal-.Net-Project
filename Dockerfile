@@ -24,14 +24,23 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Never run the site as root.
-RUN useradd --uid 1001 --create-home bidpit
+# Never run the site as root. State lives in /data rather than /app because WORKDIR
+# created /app as root and the --chown on the COPY below only covers the files placed
+# inside it, not the directory itself - so a non-root app can read /app but cannot
+# create a file there, and SQLite has to create its database file on first boot.
+RUN useradd --uid 1001 --create-home bidpit \
+    && mkdir -p /data \
+    && chown bidpit:bidpit /data
 USER bidpit
 
 COPY --from=build --chown=bidpit:bidpit /app .
 
+# The SQLite path is absolute for the same reason: a relative "Data Source=bidpit.db"
+# resolves against the working directory, which is the one place the app cannot write.
+# Both compose and a platform-supplied DATABASE_URL override this.
 ENV ASPNETCORE_URLS=http://+:8080 \
-    ASPNETCORE_ENVIRONMENT=Production
+    ASPNETCORE_ENVIRONMENT=Production \
+    ConnectionStrings__BidPit="Data Source=/data/bidpit.db"
 EXPOSE 8080
 
 # The orchestrator restarts the container if the database check stops passing.
