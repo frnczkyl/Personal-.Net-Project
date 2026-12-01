@@ -14,7 +14,7 @@ RUN dotnet restore
 COPY . .
 RUN dotnet publish src/BidPit.Web/BidPit.Web.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 # The ASP.NET runtime image is deliberately minimal and ships no curl, so the HEALTHCHECK
